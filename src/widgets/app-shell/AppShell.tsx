@@ -31,35 +31,24 @@ export function AppShell({
   const activeItemKey = matchedRouteKey ?? manualActiveItemKey;
 
   const toggleExpanded = (key: string) => {
-    setExpandedItems((current) => {
-      const next = new Set(current);
+    const next = new Set(expandedItems);
 
-      if (next.has(key)) {
-        next.delete(key);
-      } else {
-        next.add(key);
-      }
+    if (next.has(key)) {
+      next.delete(key);
+    } else {
+      next.add(key);
+    }
 
-      return next;
-    });
+    // Persist within the click event, before a child-route navigation can
+    // unmount this shell. That makes the next shell paint with the same menu
+    // state instead of briefly rendering a collapsed menu.
+    writeExpandedItems(sidebarStateKey, next);
+    setExpandedItems(next);
   };
 
   useEffect(() => {
     window.sessionStorage.setItem(sidebarStateKey, JSON.stringify([...expandedItems]));
   }, [expandedItems, sidebarStateKey]);
-
-  useEffect(() => {
-    if (!matchedRouteKey) {
-      return;
-    }
-
-    const parentKeys = findParentKeysByPath(navigation, location.pathname);
-    if (parentKeys.length === 0) {
-      return;
-    }
-
-    setExpandedItems((current) => new Set([...current, ...parentKeys]));
-  }, [location.pathname, matchedRouteKey, navigation]);
 
   useEffect(() => {
     if (!isSidebarOpen) return undefined;
@@ -390,7 +379,11 @@ function readExpandedItems(storageKey: string): Set<string> {
   } catch {
     // fall through to the default menu state
   }
-  return new Set(["data-santri"]);
+  return new Set();
+}
+
+function writeExpandedItems(storageKey: string, items: Set<string>) {
+  window.sessionStorage.setItem(storageKey, JSON.stringify([...items]));
 }
 
 function getInitialActiveKey(navigation: DashboardNavItem[]) {
@@ -425,29 +418,6 @@ function findNavigationKeyByPath(items: DashboardNavItem[], path: string): strin
   }
 
   return null;
-}
-
-function findParentKeysByPath(
-  items: DashboardNavItem[],
-  path: string,
-  trail: string[] = []
-): string[] {
-  for (const item of items) {
-    const nextTrail = item.children?.length ? [...trail, item.key] : trail;
-
-    if (item.href === path) {
-      return trail;
-    }
-
-    if (item.children?.length) {
-      const childTrail = findParentKeysByPath(item.children, path, nextTrail);
-      if (childTrail.length > 0) {
-        return childTrail;
-      }
-    }
-  }
-
-  return [];
 }
 
 function getDefaultSidebarCaption(role: string) {

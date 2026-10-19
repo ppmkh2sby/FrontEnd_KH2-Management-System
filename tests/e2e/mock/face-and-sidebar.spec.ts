@@ -10,14 +10,16 @@ async function signIn(page: Page, identity = "Santri") {
 }
 
 async function syntheticPng(page: Page, color: string) {
-  const data = await page.evaluate((fill) => {
-    const canvas = document.createElement("canvas");
-    canvas.width = 96; canvas.height = 128;
-    const context = canvas.getContext("2d")!;
-    context.fillStyle = fill; context.fillRect(0, 0, 96, 128);
-    return canvas.toDataURL("image/png").split(",")[1];
-  }, color);
-  return Buffer.from(data, "base64");
+  return Buffer.from(
+    await page.evaluate((fill) => {
+      const canvas = document.createElement("canvas");
+      canvas.width = 96; canvas.height = 128;
+      const context = canvas.getContext("2d")!;
+      context.fillStyle = fill; context.fillRect(0, 0, 96, 128);
+      return canvas.toDataURL("image/png").split(",")[1];
+    }, color),
+    "base64"
+  );
 }
 
 test("enrollment lima foto tersimpan di backend mock dan status bertahan setelah refresh", async ({ page }) => {
@@ -41,79 +43,54 @@ test("enrollment lima foto tersimpan di backend mock dan status bertahan setelah
   await expect(page.getByRole("heading", { name: "5 foto siap" })).toBeVisible();
   await page.getByRole("button", { name: "Daftarkan wajah", exact: true }).click();
   await expect(page.getByText("Wajah berhasil terdaftar.")).toBeVisible();
+  await expect(page).toHaveURL(/\/dashboard\/daftarkan-wajah$/);
   expect(api.state.lastEnrollmentBody?.match(/name="photos"/g)).toHaveLength(5);
+  await page.getByRole("button", { name: "Lihat status pendaftaran" }).click();
+  await expect(page.getByRole("heading", { name: "Wajah sudah terdaftar" })).toBeVisible();
+  await expect(page.getByText("Jika perlu mendaftarkan ulang wajah, hubungi admin.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Daftarkan Ulang Wajah" })).toHaveCount(0);
+  await expect(page).toHaveURL(/\/dashboard\/daftarkan-wajah$/);
   await page.reload();
   await expect(page.getByRole("heading", { name: "Wajah sudah terdaftar" })).toBeVisible();
 });
 
-test("self-verification mengirim foto baru, menampilkan similarity, tanpa presensi", async ({ page }) => {
+test("face recognition internal mengirim foto dan menampilkan Santri yang dikenali", async ({ page }) => {
   const api = await mockApi(page);
-  await signIn(page);
-  await page.goto("/dashboard/uji-wajah-saya");
-  const image = await syntheticPng(page, "#cc5511");
-  await page.locator('input[type="file"]').setInputFiles({ name: "fresh.png", mimeType: "image/png", buffer: image });
-  await expect(page.getByText("Kemiripan: 87.0%")).toBeVisible();
-  expect(api.state.verifyCalls).toBe(1);
-  expect(api.state.lastVerifyBody).toContain('name="photo"');
-  expect(api.state.attendanceWrites).toBe(0);
-  expect(api.calls.some((call) => call.path.includes("/v1/analyze") || call.path.includes("trusted-device"))).toBe(false);
+  await signIn(page, "Admin");
+  await page.goto("/dashboard/uji-deteksi-wajah");
+  const image = await syntheticPng(page, "#1557a0");
+  await page.locator('input[type="file"]').setInputFiles({ name: "probe.png", mimeType: "image/png", buffer: image });
+  await expect(page.getByRole("heading", { name: "Wajah terdaftar terdeteksi" })).toBeVisible();
+  await expect(page.getByText("Nama Santri: Anak Alfa")).toBeVisible();
+  expect(api.state.recognitionCalls).toBe(1);
+  expect(api.state.lastRecognitionBody).toContain('name="photo"');
 });
 
-test("kamera menampilkan permission denied dan fallback dengan constraint portrait/landscape", async ({ page, isMobile }) => {
-  await mockApi(page);
-  await page.addInitScript(() => {
-    Object.defineProperty(navigator.mediaDevices, "getUserMedia", { configurable: true, value: async (constraints: MediaStreamConstraints) => {
-      (window as unknown as { cameraConstraints: MediaStreamConstraints }).cameraConstraints = constraints;
-      throw new DOMException("Denied", "NotAllowedError");
-    } });
-  });
-  await signIn(page);
-  await page.goto("/dashboard/uji-wajah-saya");
-  await page.getByRole("button", { name: "Izinkan & aktifkan kamera" }).click();
-  await expect(page.getByRole("alert")).toContainText("Izin kamera ditolak");
-  await expect(page.getByRole("button", { name: "Ambil foto dengan kamera perangkat" })).toBeVisible();
-  const constraints = await page.evaluate(() => (window as unknown as { cameraConstraints: MediaStreamConstraints }).cameraConstraints);
-  expect(constraints.audio).toBe(false);
-  expect((constraints.video as MediaTrackConstraints).facingMode).toBe("user");
-  expect((constraints.video as MediaTrackConstraints).aspectRatio).toEqual({ ideal: isMobile ? 9 / 16 : 16 / 9 });
-});
-
-test("kamera live mengirim full-frame landscape tanpa crop pada viewport desktop/mobile", async ({ page }) => {
+test("status pendaftaran dapat diambil ulang tanpa meninggalkan halaman", async ({ page }) => {
   const api = await mockApi(page);
-  await page.addInitScript(() => {
-    Object.defineProperty(navigator.mediaDevices, "getUserMedia", { configurable: true, value: async () => {
-      const canvas = document.createElement("canvas");
-      canvas.width = 640; canvas.height = 480;
-      const context = canvas.getContext("2d")!;
-      context.fillStyle = "#e74c3c"; context.fillRect(0, 0, 320, 480);
-      context.fillStyle = "#174ea6"; context.fillRect(320, 0, 320, 480);
-      return canvas.captureStream(10);
-    } });
-  });
+  api.state.failPath = "/api/v1/face-profiles/me/enrollment";
+  api.state.failStatus = 503;
   await signIn(page);
-  await page.goto("/dashboard/uji-wajah-saya");
-  await page.getByRole("button", { name: "Izinkan & aktifkan kamera" }).click();
-  await expect(page.getByRole("button", { name: "Uji wajah saya", exact: true })).toBeVisible();
-  const video = page.locator("video");
-  await expect.poll(() => video.evaluate((item) => (item as HTMLVideoElement).videoWidth)).toBe(640);
-  expect(await video.evaluate((item) => getComputedStyle(item).objectFit)).toBe("contain");
-  await page.getByRole("button", { name: "Uji wajah saya", exact: true }).click();
-  await expect(page.getByText("Kemiripan: 87.0%")).toBeVisible();
-  expect(api.state.lastVerifyDimensions).toEqual({ width: 640, height: 480 });
+  await page.goto("/dashboard/daftarkan-wajah");
+  await expect(page.getByRole("heading", { name: "Status belum tersedia" })).toBeVisible();
+  api.state.failPath = undefined;
+  await page.getByRole("button", { name: "Coba lagi" }).click();
+  await expect(page.getByRole("heading", { name: "Daftarkan wajah Anda" })).toBeVisible();
+  await expect(page).toHaveURL(/\/dashboard\/daftarkan-wajah$/);
 });
 
 test("sidebar mempertahankan scroll/submenu saat navigasi dan mobile Escape menutup drawer", async ({ page, isMobile }) => {
   await mockApi(page);
   await signIn(page);
   if (isMobile) await page.getByRole("button", { name: "Buka menu", exact: true }).click();
-  await page.getByRole("button", { name: /Fitur Umum/ }).click();
+  await page.getByRole("button", { name: /Data Santri/ }).click();
   const nav = page.locator("nav.sidebar-scroll");
   await nav.evaluate((node) => { node.scrollTop = node.scrollHeight; });
   const before = await nav.evaluate((node) => node.scrollTop);
-  await page.getByRole("button", { name: /Uji Wajah Saya/ }).click();
-  await expect(page).toHaveURL(/\/dashboard\/uji-wajah-saya$/);
+  await nav.getByRole("button", { name: /Kehadiran Saya/ }).click();
+  await expect(page).toHaveURL(/\/dashboard\/kehadiran-saya$/);
   if (isMobile) await page.getByRole("button", { name: "Buka menu", exact: true }).click();
-  await expect(page.getByRole("button", { name: /Fitur Umum/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Data Santri/ })).toBeVisible();
   const after = await nav.evaluate((node) => node.scrollTop);
   expect(after).toBeGreaterThanOrEqual(Math.max(0, before - 5));
   if (isMobile) {

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Navigate, useNavigate } from "react-router-dom";
+import { Navigate } from "react-router-dom";
 
 import { useAuth } from "@/app/providers/AuthProvider";
 import { enrollCanonicalFaceProfile, fetchMyFaceEnrollment } from "@/shared/lib/face-attendance";
@@ -30,7 +30,6 @@ export function FaceEnrollmentPage() {
 
 function FaceEnrollmentContent() {
   const { token } = useAuth();
-  const navigate = useNavigate();
   const [images, setImages] = useState<string[]>([]);
   const [isScannerOpen, setIsScannerOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -39,8 +38,8 @@ function FaceEnrollmentContent() {
   const [completion, setCompletion] = useState<"success" | "already-enrolled" | null>(null);
   const [statusLoading, setStatusLoading] = useState(true);
   const [statusError, setStatusError] = useState<string | null>(null);
+  const [statusRetry, setStatusRetry] = useState(0);
   const [isEnrolled, setIsEnrolled] = useState(false);
-  const [showEnrollmentFlow, setShowEnrollmentFlow] = useState(false);
   const captureLocked = useRef(false);
   const currentPose = poses[images.length];
 
@@ -51,6 +50,9 @@ function FaceEnrollmentContent() {
       setStatusLoading(false);
       return;
     }
+
+    setStatusLoading(true);
+    setStatusError(null);
     void fetchMyFaceEnrollment(token).then((status) => {
       if (!active) return;
       if (status.isEnrolled && (status.status !== "Active" || status.sampleCount !== 5)) {
@@ -64,7 +66,7 @@ function FaceEnrollmentContent() {
       if (active) setStatusLoading(false);
     });
     return () => { active = false; };
-  }, [token]);
+  }, [statusRetry, token]);
 
   const takeCapture = async (imageData: string) => {
     if (captureLocked.current || images.length >= poses.length) return;
@@ -115,28 +117,39 @@ function FaceEnrollmentContent() {
             {completion === "success" ? "Wajah berhasil terdaftar." : "Wajah untuk akun ini sudah terdaftar."}
           </h1>
           <div className="mx-auto mt-8 grid max-w-sm gap-3">
-            <button type="button" onClick={() => navigate("/dashboard/uji-wajah-saya")} className="min-h-14 rounded-2xl bg-forest-800 px-6 text-sm font-bold text-white shadow-lg transition hover:bg-forest-700">Uji Wajah Saya</button>
-            <button type="button" onClick={() => navigate("/dashboard")} className="min-h-12 rounded-2xl border border-forest-900/15 bg-white px-6 text-sm font-bold text-forest-900">Kembali ke dashboard</button>
+            <button
+              type="button"
+              onClick={() => {
+                resetCaptures();
+                setCompletion(null);
+                setIsEnrolled(true);
+              }}
+              className="min-h-12 rounded-2xl border border-forest-900/15 bg-white px-6 text-sm font-bold text-forest-900"
+            >
+              Lihat status pendaftaran
+            </button>
           </div>
         </section>
       </div>
     );
   }
 
-  if (statusLoading || statusError || (isEnrolled && !showEnrollmentFlow)) {
+  if (statusLoading || statusError || isEnrolled) {
     return (
       <div className="mx-auto grid min-h-[calc(100vh-8rem)] max-w-5xl place-items-center rounded-4xl bg-emerald-50 px-5 py-12 text-forest-950">
         <section className="max-w-lg text-center">
           <div className="mx-auto grid h-20 w-20 place-items-center rounded-full bg-white text-emerald-700 shadow-lg"><AppIcon name="verify" className="h-10 w-10" /></div>
           <h1 className="mt-6 font-display text-4xl">{statusLoading ? "Memuat status wajah..." : statusError ? "Status belum tersedia" : "Wajah sudah terdaftar"}</h1>
-          <p className="mt-4 text-sm leading-7 text-forest-900/70">{statusError ?? (statusLoading ? "Memeriksa data wajah akun Anda." : "Data wajah aktif sudah tersimpan pada akun Anda. Anda dapat menguji kecocokan atau mendaftarkan ulang lima foto.")}</p>
-          {!statusLoading && !statusError ? (
-            <div className="mt-7 grid gap-3 sm:grid-cols-2">
-              <button type="button" onClick={() => navigate("/dashboard/uji-wajah-saya")} className="min-h-12 rounded-xl bg-forest-800 px-5 text-sm font-bold text-white hover:bg-forest-700">Uji Wajah Saya</button>
-              <button type="button" onClick={() => setShowEnrollmentFlow(true)} className="min-h-12 rounded-xl border border-forest-900/20 bg-white px-5 text-sm font-bold text-forest-900 hover:bg-emerald-100">Daftarkan Ulang Wajah</button>
-            </div>
+          <p className="mt-4 text-sm leading-7 text-forest-900/70">{statusError ?? (statusLoading ? "Memeriksa data wajah akun Anda." : "Data wajah aktif sudah tersimpan pada akun Anda. Jika perlu mendaftarkan ulang wajah, hubungi admin.")}</p>
+          {statusError ? (
+            <button
+              type="button"
+              onClick={() => setStatusRetry((current) => current + 1)}
+              className="mt-7 min-h-12 rounded-xl border border-forest-900/20 bg-white px-5 text-sm font-bold text-forest-900 hover:bg-emerald-100"
+            >
+              Coba lagi
+            </button>
           ) : null}
-          {statusError ? <button type="button" onClick={() => navigate("/dashboard")} className="mt-7 min-h-12 rounded-xl bg-forest-800 px-5 text-sm font-bold text-white">Kembali ke dashboard</button> : null}
         </section>
       </div>
     );
@@ -157,11 +170,10 @@ function FaceEnrollmentContent() {
             <div className="mt-3 flex gap-1.5">{poses.map((pose, index) => <span key={pose.key} className={`h-2 flex-1 rounded-full ${index < images.length ? "bg-emerald-500" : "bg-emerald-100"}`} />)}</div>
           </div>
           {message ? <p role="alert" className="mx-auto mt-5 max-w-md rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm leading-6 text-rose-700">{message}</p> : null}
-          <div className="mx-auto mt-8 grid max-w-sm gap-3 sm:grid-cols-2">
+          <div className="mx-auto mt-8 grid max-w-sm gap-3">
             <button type="button" onClick={() => images.length === poses.length ? void submit() : setIsScannerOpen(true)} disabled={isSubmitting} className="inline-flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-forest-800 px-6 text-sm font-bold text-white transition hover:bg-forest-700 disabled:opacity-50">
               {isSubmitting ? "Memproses pendaftaran wajah..." : images.length === poses.length ? "Daftarkan wajah" : images.length ? "Lanjutkan foto" : "Mulai ambil foto"}
             </button>
-            <button type="button" onClick={() => navigate("/dashboard")} disabled={isSubmitting} className="min-h-14 rounded-2xl border border-forest-900/10 bg-white/70 px-6 text-sm font-bold text-forest-900 transition hover:bg-white disabled:opacity-50">Nanti saja</button>
           </div>
           {images.length > 0 && !isSubmitting ? <button type="button" onClick={resetCaptures} className="mt-5 text-sm font-semibold text-forest-800 underline">Ambil ulang semua foto</button> : null}
         </section>

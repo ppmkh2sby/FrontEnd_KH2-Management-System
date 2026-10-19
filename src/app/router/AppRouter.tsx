@@ -7,7 +7,6 @@ const AttendancePage = lazyPage(() => import("@/pages/attendance/AttendancePage"
 const AttendanceCreatePage = lazyPage(() => import("@/pages/attendance-create/AttendanceCreatePage"), "AttendanceCreatePage");
 const AttendanceRecapPage = lazyPage(() => import("@/pages/attendance-recap/AttendanceRecapPage"), "AttendanceRecapPage");
 const AttendanceTeamPage = lazyPage(() => import("@/pages/attendance-team/AttendanceTeamPage"), "AttendanceTeamPage");
-const AttendanceSimulationPage = lazyPage(() => import("@/pages/attendance-simulation/AttendanceSimulationPage"), "AttendanceSimulationPage");
 const ChangePasswordPage = lazyPage(() => import("@/pages/change-password/ChangePasswordPage"), "ChangePasswordPage");
 const FaceEnrollmentPage = lazyPage(() => import("@/pages/face-enrollment/FaceEnrollmentPage"), "FaceEnrollmentPage");
 const FaceRecognitionTestPage = lazyPage(() => import("@/pages/face-recognition-test/FaceRecognitionTestPage"), "FaceRecognitionTestPage");
@@ -210,17 +209,6 @@ export function AppRouter() {
           </ProtectedRoute>
         }
       />
-
-      <Route
-        path="/dashboard/uji-wajah-saya"
-        element={
-          <ProtectedRoute>
-            <AttendanceSimulationPage />
-          </ProtectedRoute>
-        }
-      />
-
-      <Route path="/dashboard/simulasi-presensi" element={<Navigate to="/dashboard/uji-wajah-saya" replace />} />
 
       <Route
         path="/dashboard/uji-deteksi-wajah"

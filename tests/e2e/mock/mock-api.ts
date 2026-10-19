@@ -2,7 +2,7 @@ import type { Page, Request } from "@playwright/test";
 
 export const roles = ["Admin", "Pengurus", "DewanGuru", "Santri", "WaliSantri"] as const;
 export type MockRole = typeof roles[number];
-type MockState = { enrollmentCount: number; verifyCalls: number; attendanceWrites: number; lastVerifyBody: string | null; lastVerifyDimensions: { width: number; height: number } | null; lastEnrollmentBody: string | null; failPath?: string; failStatus?: number; delayPath?: string; emptyChildren?: boolean };
+type MockState = { enrollmentCount: number; recognitionCalls: number; attendanceWrites: number; lastRecognitionBody: string | null; lastEnrollmentBody: string | null; failPath?: string; failStatus?: number; delayPath?: string; emptyChildren?: boolean };
 
 const childA = { santriId: "11111111-1111-4111-8111-111111111111", nis: "A-101", fullName: "Anak Alfa", tim: "Tim Alfa" };
 const childB = { santriId: "22222222-2222-4222-8222-222222222222", nis: "B-202", fullName: "Anak Beta", tim: "Tim Beta" };
@@ -27,7 +27,7 @@ const section = (child: typeof childA, category: string) => ({ category, summary
 const santriDashboard = { generatedAtUtc: "2026-10-12T00:00:00Z", profile: { santriId: childA.santriId, fullName: "Santri Sendiri", nis: childA.nis, kampus: "KH2", jurusan: "", gender: "putra", tim: "Tim Alfa", kelas: "1", emailConfirmed: false }, highlight: { attendancePercentage: 80, remainingKafarah: 1, averageProgressPercentage: 50, recordedLogs: 1 }, overview: { totalPresensi: 5, hadirCount: 4, totalKafarah: 1, sisaKafarah: 1, totalProgressEntries: 1, completedProgressEntries: 1, totalLogs: 1, recordedLogCount: 1 }, attendance: { total: 5, hadir: 4, izin: 1, sakit: 0, alpha: 0, persentase: 80, recent: [] }, kafarah: { total: 1, totalKafarah: 1, jumlahSetor: 0, sisaTanggungan: 1, recent: [] }, progress: { total: 1, completed: 1, inProgress: 0, average: 50, quran: 1, hadits: 0, recent: [] }, logs: { total: 1, tercatat: 1, recent: [] } };
 
 export async function mockApi(page: Page) {
-  const state: MockState = { enrollmentCount: 0, verifyCalls: 0, attendanceWrites: 0, lastVerifyBody: null, lastVerifyDimensions: null, lastEnrollmentBody: null };
+  const state: MockState = { enrollmentCount: 0, recognitionCalls: 0, attendanceWrites: 0, lastRecognitionBody: null, lastEnrollmentBody: null };
   const calls: Array<{ path: string; method: string; token: string | null }> = [];
   await page.route("**/api/v1/**", async (route) => {
     const request: Request = route.request();
@@ -75,28 +75,14 @@ export async function mockApi(page: Page) {
       if (method === "POST") { state.lastEnrollmentBody = request.postData() ?? ""; state.enrollmentCount = 5; return fulfill({ id: "mock-enrollment", status: "Active", sampleCount: 5, modelName: "mock", modelVersion: "1", enrolledAtUtc: "2026-10-12T00:00:00Z" }, 201); }
       return fulfill({ isEnrolled: state.enrollmentCount === 5, status: state.enrollmentCount === 5 ? "Active" : null, sampleCount: state.enrollmentCount, modelName: null, modelVersion: null, enrolledAtUtc: null });
     }
-    if (path === "/api/v1/face-profiles/me/verify") {
-      state.verifyCalls++;
-      state.lastVerifyBody = request.postData() ?? "";
-      state.lastVerifyDimensions = jpegDimensions(request.postDataBuffer());
-      return fulfill({ verified: true, similarity: 0.87, reason: null });
+    if (path === "/api/v1/face-recognition" && method === "POST") {
+      if (!['Admin', 'DewanGuru', 'Pengurus'].includes(account.role)) return fulfill({ title: "Forbidden" }, 403);
+      state.recognitionCalls++;
+      state.lastRecognitionBody = request.postData() ?? "";
+      return fulfill({ isRecognized: true, santriId: childA.santriId, similarity: 0.87, reason: null });
     }
+    if (path === `/api/v1/santri/${childA.santriId}`) return fulfill({ id: childA.santriId, nama: childA.fullName, nis: childA.nis });
     return fulfill({ title: `Unmocked: ${path}` }, 404);
   });
   return { state, calls, childA, childB, childC };
-}
-
-function jpegDimensions(body: Buffer | null): { width: number; height: number } | null {
-  if (!body) return null;
-  let offset = body.indexOf(Buffer.from([0xff, 0xd8]));
-  if (offset < 0) return null;
-  offset += 2;
-  while (offset + 9 < body.length && body[offset] === 0xff) {
-    const marker = body[offset + 1];
-    if (marker === 0xc0 || marker === 0xc1 || marker === 0xc2) return { height: body.readUInt16BE(offset + 5), width: body.readUInt16BE(offset + 7) };
-    const segmentLength = body.readUInt16BE(offset + 2);
-    if (segmentLength < 2) return null;
-    offset += 2 + segmentLength;
-  }
-  return null;
 }

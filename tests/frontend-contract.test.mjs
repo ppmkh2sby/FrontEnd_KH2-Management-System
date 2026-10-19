@@ -12,10 +12,10 @@ test("login only blocks forced password changes", () => {
   assert.doesNotMatch(source, /return "\/verify-email"/);
 });
 
-test("canonical face client uses only backend enrollment and self-verify routes", () => {
+test("canonical face client exposes enrollment and staff recognition routes only", () => {
   const source = read("src/shared/lib/face-attendance.ts");
   assert.match(source, /\/api\/v1\/face-profiles\/me\/enrollment/);
-  assert.match(source, /\/api\/v1\/face-profiles\/me\/verify/);
+  assert.doesNotMatch(source, /\/api\/v1\/face-profiles\/me\/verify/);
   assert.match(source, /body\.append\("photos", photo\)/);
   assert.match(source, /body\.append\("photo", photo\)/);
   assert.doesNotMatch(source, /FACE_SERVICE_API_KEY|trusted-device/i);
@@ -57,4 +57,18 @@ test("camera submits the full video frame without a viewport-derived crop", () =
   const camera = read("src/shared/lib/camera.ts");
   assert.match(camera, /renderCameraImage\(video, video\.videoWidth, video\.videoHeight\)/);
   assert.doesNotMatch(camera, /isMobilePortraitViewport\(\) \? 9 \/ 16/);
+});
+
+test("sidebar submenu state is manual and survives child-route navigation", () => {
+  const shell = read("src/widgets/app-shell/AppShell.tsx");
+  assert.match(shell, /function readExpandedItems[\s\S]*?return new Set\(\);/);
+  assert.match(shell, /writeExpandedItems\(sidebarStateKey, next\);\s*setExpandedItems\(next\);/);
+  assert.doesNotMatch(shell, /function findParentKeysByPath/);
+});
+
+test("Santri navigation reuses its loaded team instead of showing a loading shell again", () => {
+  const dashboard = read("src/shared/lib/santri-dashboard.ts");
+  assert.match(dashboard, /const dashboardCache = new Map/);
+  assert.match(dashboard, /const cached = dashboardCache\.get\(activeCacheKey\);\s*if \(cached\)/);
+  assert.match(dashboard, /dashboardCache\.set\(activeCacheKey, \{ dashboard: response, error: null \}\)/);
 });

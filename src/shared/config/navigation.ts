@@ -15,15 +15,6 @@ const santriNavigation: DashboardNavItem[] = [
       { key: "kafarah-saya", label: "Kafarah Saya", caption: "", icon: "shield", href: "/dashboard/kafarah-saya" },
     ],
   },
-  {
-    key: "fitur-umum",
-    label: "Fitur Umum",
-    caption: "Alat uji dan layanan",
-    icon: "activity",
-    children: [
-      { key: "uji-wajah-saya", label: "Uji Wajah Saya", caption: "Verifikasi wajah akun", icon: "verify", href: "/dashboard/uji-wajah-saya" },
-    ],
-  },
   { key: "progress", label: "Progress Keilmuan", caption: "Capaian materi", icon: "book", href: "/dashboard/progress-keilmuan" },
   {
     key: "log-keluar-masuk",
