@@ -5,17 +5,25 @@ rapi untuk dikembangkan menjadi aplikasi manajemen.
 
 ## Menjalankan project
 
+Di laptop, ambil branch terbaru lalu jalankan:
+
 ```bash
-npm install
+git pull origin main
+npm ci
 npm run dev
 ```
 
-Untuk development lokal, frontend bisa diarahkan langsung ke backend dengan
-env berikut:
+Buka URL lokal yang dicetak Vite (biasanya `http://localhost:5173`). Saat
+development, Vite meneruskan request `/api/...` ke
+`https://ppmkh2surabaya.web.id`. Frontend lokal memakai akun dan data pada
+database server yang sama dengan situs publik. Karena request browser tetap ke
+`localhost`, pengaturan CORS backend tidak perlu diubah untuk alur ini.
 
-```bash
-VITE_API_BASE_URL=http://localhost:5132
-```
+Jika perlu mengarah ke server lain, buat `.env.local` dengan
+`KH2_DEV_API_ORIGIN=https://alamat-server`. Jangan isi `VITE_API_BASE_URL`
+untuk alur proxy ini. Restart `npm run dev` setelah mengubah file environment.
+Gunakan akun pengujian karena penambahan atau perubahan data dari laptop akan
+langsung tersimpan di database server.
 
 ## Build production
 
@@ -32,12 +40,19 @@ Hasil build ada di folder `dist/`.
 
 ## Konfigurasi API
 
-`VITE_API_BASE_URL` bersifat opsional.
+`VITE_API_BASE_URL` bersifat opsional dan sebaiknya kosong untuk pengembangan
+melalui proxy Vite maupun deployment server saat ini.
 
 - Jika diisi, frontend akan memakai origin tersebut, misalnya untuk development
   lokal: `http://localhost:5132`.
 - Jika tidak diisi atau dikosongkan, frontend akan memakai same-origin sehingga
-  request menjadi `/api/...`.
+  request menjadi `/api/...`. Vite mem-proxy path ini saat development;
+  Nginx mem-proxy path yang sama pada deployment server.
+
+Perubahan frontend tetap perlu dibuild dan dideploy ke server agar pengunjung
+situs melihat versi baru. Backend hanya perlu dideploy jika kode atau kontrak
+API berubah. Frontend di laptop dan frontend terbit sama-sama membaca data
+langsung dari backend server; tidak ada sinkronisasi database lokal.
 
 File `.env.production` sudah disiapkan dengan nilai kosong agar build production
 default ke same-origin.
