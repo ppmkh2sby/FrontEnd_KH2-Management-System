@@ -3,6 +3,7 @@ import { AttendancePage } from "@/pages/attendance/AttendancePage";
 import { AttendanceCreatePage } from "@/pages/attendance-create/AttendanceCreatePage";
 import { AttendanceRecapPage } from "@/pages/attendance-recap/AttendanceRecapPage";
 import { AttendanceTeamPage } from "@/pages/attendance-team/AttendanceTeamPage";
+import { ChangePasswordPage } from "@/pages/change-password/ChangePasswordPage";
 import { HomePage } from "@/pages/home/HomePage";
 import { KafarahCreatePage } from "@/pages/kafarah-create/KafarahCreatePage";
 import { KafarahMinePage } from "@/pages/kafarah-mine/KafarahMinePage";
@@ -20,8 +21,8 @@ import { WaliPresensiPage } from "@/pages/wali-presensi/WaliPresensiPage";
 import { WaliProgressPage } from "@/pages/wali-progress/WaliProgressPage";
 import { useAuth } from "@/app/providers/AuthProvider";
 
-function ProtectedRoute({ children }: { children: React.ReactNode }) {
-  const { isAuthenticated, isBootstrapping } = useAuth();
+function ProtectedRoute({ children, allowPasswordChange = false }: { children: React.ReactNode; allowPasswordChange?: boolean }) {
+  const { isAuthenticated, isBootstrapping, user } = useAuth();
 
   if (isBootstrapping) {
     return (
@@ -33,6 +34,10 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
 
   if (!isAuthenticated) {
     return <Navigate to="/login" replace />;
+  }
+
+  if (user?.mustChangePassword && !allowPasswordChange) {
+    return <Navigate to="/change-password" replace />;
   }
 
   return <>{children}</>;
@@ -71,11 +76,8 @@ export function AppRouter() {
       <Route
         path="/change-password"
         element={
-          <ProtectedRoute>
-            <PlaceholderPage
-              title="Ganti Password"
-              description="Halaman ini disiapkan sebagai tujuan setelah login pertama jika backend mengembalikan mustChangePassword = true."
-            />
+          <ProtectedRoute allowPasswordChange>
+            <ChangePasswordPage />
           </ProtectedRoute>
         }
       />

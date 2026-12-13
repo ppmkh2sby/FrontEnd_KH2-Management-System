@@ -76,6 +76,21 @@ export function AuthProvider({ children }: PropsWithChildren) {
     return getPostLoginRoute(response);
   }, []);
 
+  const changePassword = useCallback(async (currentPassword: string, newPassword: string) => {
+    const currentToken = getStoredAccessToken();
+    if (!currentToken || !user) {
+      throw new Error("Sesi login tidak tersedia.");
+    }
+
+    await http<void>("/api/v1/auth/change-password", {
+      method: "POST",
+      accessToken: currentToken,
+      body: JSON.stringify({ currentPassword, newPassword }),
+    });
+
+    await login({ identity: user.username, password: newPassword });
+  }, [login, user]);
+
   const logout = useCallback(async () => {
     const currentToken = getStoredAccessToken();
 
@@ -102,9 +117,10 @@ export function AuthProvider({ children }: PropsWithChildren) {
       isAuthenticated: Boolean(token),
       isBootstrapping,
       login,
+      changePassword,
       logout,
     }),
-    [user, token, isBootstrapping, login, logout]
+    [user, token, isBootstrapping, login, changePassword, logout]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

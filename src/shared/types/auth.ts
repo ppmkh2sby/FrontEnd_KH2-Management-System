@@ -48,5 +48,6 @@ export type AuthContextValue = {
   isAuthenticated: boolean;
   isBootstrapping: boolean;
   login: (payload: LoginRequest) => Promise<string>;
+  changePassword: (currentPassword: string, newPassword: string) => Promise<void>;
   logout: () => Promise<void>;
 };

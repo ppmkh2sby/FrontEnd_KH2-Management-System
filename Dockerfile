@@ -10,7 +10,7 @@ RUN npm ci
 COPY . .
 RUN npm run build
 
-FROM nginx:1.27-alpine AS final
+FROM nginx:stable-alpine AS final
 # The official Nginx image renders files in this directory at container start.
 # This keeps the API upstream configurable without rebuilding the frontend.
 ENV BACKEND_UPSTREAM=http://backend:8080
