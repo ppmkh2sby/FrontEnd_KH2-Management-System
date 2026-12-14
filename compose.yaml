@@ -28,6 +28,8 @@ services:
       Jwt__Issuer: ${APP_ORIGIN:?Set APP_ORIGIN in .env.azure}
       Jwt__Audience: ${APP_ORIGIN:?Set APP_ORIGIN in .env.azure}
       Jwt__SecretKey: ${JWT_SECRET_KEY:?Set JWT_SECRET_KEY in .env.azure}
+      FaceRecognition__BaseUrl: http://face-recognition:8000
+      FaceRecognition__ApiKey: ${FACE_SERVICE_API_KEY:?Set FACE_SERVICE_API_KEY in .env.azure}
       Database__MigrateOnStartup: "true"
       Database__SeedOnStartup: "false"
       Database__SeedSampleDataOnStartup: "false"
@@ -40,6 +42,20 @@ services:
     restart: unless-stopped
     volumes:
       - face_capture_data:/var/lib/kh2/private-face-captures
+
+  face-recognition:
+    build:
+      context: ../Face_Recognition_KH2
+    environment:
+      FACE_SERVICE_API_KEY: ${FACE_SERVICE_API_KEY:?Set FACE_SERVICE_API_KEY in .env.azure}
+      PROFILES_DIR: /app/data/profiles
+      ENCODINGS_PATH: /app/data/encodings.pkl
+    gpus: all
+    expose:
+      - "8000"
+    restart: unless-stopped
+    volumes:
+      - face_recognition_data:/app/data
 
   frontend:
     build:
@@ -56,5 +72,6 @@ services:
     restart: unless-stopped
 
 volumes:
+  face_recognition_data:
   face_capture_data:
   postgres_data:

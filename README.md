@@ -25,6 +25,24 @@ untuk alur proxy ini. Restart `npm run dev` setelah mengubah file environment.
 Gunakan akun pengujian karena penambahan atau perubahan data dari laptop akan
 langsung tersimpan di database server.
 
+## Pendaftaran wajah santri
+
+Halaman `/dashboard/pendaftaran-wajah` tersedia untuk akun Santri. Browser mengambil
+lima foto berurutan (lurus, sedikit kiri, sedikit kanan, menengadah, menunduk).
+Frontend mengirim foto ke endpoint backend `/api/v1/face-enrollment`; backend
+meneruskannya ke service `Face_Recognition_KH2`. Kunci service hanya disimpan di
+backend dan container face recognition, tidak di frontend.
+
+Untuk deployment Compose, clone `Face_Recognition_KH2` di sebelah repository
+frontend dan backend, isi `FACE_SERVICE_API_KEY` dalam `.env.azure` dengan
+nilai acak minimal 32 karakter, lalu build ulang Compose. Container face
+recognition membutuhkan GPU NVIDIA dan akses CUDA. Data profil disimpan di
+volume `face_recognition_data`. Bila service belum berjalan, endpoint backend
+mengembalikan 503 dan halaman menampilkan pesan kegagalan.
+
+Saat development lokal, proxy Vite harus diarahkan ke backend yang sudah
+memiliki endpoint ini. Akses kamera browser memerlukan HTTPS atau localhost.
+
 ## Build production
 
 Frontend ini ditujukan untuk dibuild menjadi static files lalu dilayani oleh

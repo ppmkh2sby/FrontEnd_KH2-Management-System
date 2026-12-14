@@ -4,6 +4,7 @@ import { AttendanceCreatePage } from "@/pages/attendance-create/AttendanceCreate
 import { AttendanceRecapPage } from "@/pages/attendance-recap/AttendanceRecapPage";
 import { AttendanceTeamPage } from "@/pages/attendance-team/AttendanceTeamPage";
 import { ChangePasswordPage } from "@/pages/change-password/ChangePasswordPage";
+import { FaceEnrollmentPage } from "@/pages/face-enrollment/FaceEnrollmentPage";
 import { HomePage } from "@/pages/home/HomePage";
 import { KafarahCreatePage } from "@/pages/kafarah-create/KafarahCreatePage";
 import { KafarahMinePage } from "@/pages/kafarah-mine/KafarahMinePage";
@@ -174,6 +175,15 @@ export function AppRouter() {
         element={
           <ProtectedRoute>
             <AttendancePage />
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
+        path="/dashboard/pendaftaran-wajah"
+        element={
+          <ProtectedRoute>
+            <FaceEnrollmentPage />
           </ProtectedRoute>
         }
       />

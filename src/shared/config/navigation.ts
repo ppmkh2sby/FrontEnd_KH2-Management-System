@@ -10,6 +10,7 @@ const santriNavigation: DashboardNavItem[] = [
     icon: "users",
     children: [
       { key: "kehadiran-saya", label: "Kehadiran Saya", caption: "", icon: "users", href: "/dashboard/kehadiran-saya" },
+      { key: "pendaftaran-wajah", label: "Pendaftaran Wajah", caption: "Foto untuk pengenalan wajah", icon: "verify", href: "/dashboard/pendaftaran-wajah" },
       { key: "kafarah-saya", label: "Kafarah Saya", caption: "", icon: "shield", href: "/dashboard/kafarah-saya" },
       { key: "kehadiran-santri", label: "Kehadiran Santri", caption: "", icon: "users", badge: "KTB", href: "/dashboard/kehadiran-santri" },
       { key: "rekap-presensi", label: "Rekap Presensi", caption: "", icon: "clock", badge: "KTB", href: "/dashboard/rekap-presensi" },
